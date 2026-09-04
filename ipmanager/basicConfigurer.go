@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
-	"strings"
+	"net/netip"
 
 	"github.com/google/gopacket"
 	"github.com/google/gopacket/layers"
@@ -42,8 +42,15 @@ func (c *BasicConfigurer) queryAddress(context.Context) bool {
 	if err != nil {
 		return false
 	}
+	// parsed, not as text: "110.0.0.1/24" contains "10.0.0.1/24"
+	want := c.VIP.Unmap()
+	wantBits := netmaskSize(c.Netmask)
 	for _, address := range addresses {
-		if strings.Contains(address.String(), c.getCIDR()) {
+		prefix, err := netip.ParsePrefix(address.String())
+		if err != nil {
+			continue
+		}
+		if prefix.Addr().Unmap() == want && prefix.Bits() == wantBits {
 			return true
 		}
 	}

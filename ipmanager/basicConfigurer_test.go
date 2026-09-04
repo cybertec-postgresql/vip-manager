@@ -449,3 +449,41 @@ func TestBasicConfigurer_createGratuitousARP_IPv4In6(t *testing.T) {
 		t.Errorf("ARP DstProtAddress = %v, want %v", arp.DstProtAddress, want)
 	}
 }
+
+// An interface carrying 127.0.0.1/8 must not report 27.0.0.1/8 as assigned.
+func TestBasicConfigurer_queryAddress_NoSubstringMatch(t *testing.T) {
+	t.Parallel()
+
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		t.Skipf("cannot list interfaces: %v", err)
+	}
+	for _, iface := range ifaces {
+		addresses, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, address := range addresses {
+			assigned, err := netip.ParsePrefix(address.String())
+			if err != nil || !assigned.Addr().Is4() {
+				continue
+			}
+			// 127.0.0.1/8 -> 27.0.0.1/8, a substring that is a valid prefix
+			other, err := netip.ParsePrefix(assigned.String()[1:])
+			if err != nil || other.Addr() == assigned.Addr() {
+				continue
+			}
+			c := &BasicConfigurer{IPConfiguration: &IPConfiguration{
+				VIP:     other.Addr(),
+				Netmask: net.CIDRMask(other.Bits(), 32),
+				Iface:   iface,
+			}}
+			if c.queryAddress(t.Context()) {
+				t.Errorf("queryAddress() reported %s as assigned to %s, which only carries %s",
+					other, iface.Name, assigned)
+			}
+			return
+		}
+	}
+	t.Skip("no interface with a suitable IPv4 address found")
+}
