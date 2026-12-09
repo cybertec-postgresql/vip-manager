@@ -2,6 +2,7 @@ package ipmanager
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -896,6 +897,40 @@ func TestHetznerConfigurer_queryFailover_KeepsCredentialsOutOfTheURL(t *testing.
 	}
 	if strings.Contains(requestURI, "s3cret") || strings.Contains(requestURI, "testuser") {
 		t.Errorf("credentials leaked into the request URI: %s", requestURI)
+	}
+}
+
+// A hung API call must not hold up the shutdown.
+func TestHetznerConfigurer_queryFailover_Cancelled(t *testing.T) {
+	t.Parallel()
+
+	c := newTestHetznerConfigurer(t)
+	c.credentialsFile = writeHetznerCredentialsFile(t, t.TempDir(), "testuser", "testpass")
+
+	arrived, release := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(arrived)
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	defer server.Close()
+	defer close(release)
+	c.apiURL = server.URL
+
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() {
+		<-arrived
+		cancel()
+	}()
+	start := time.Now()
+	_, err := c.queryFailover(ctx, false)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("queryFailover() error = %v, want context.Canceled", err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("queryFailover() took %v after the cancellation, want it to return at once", d)
 	}
 }
 
