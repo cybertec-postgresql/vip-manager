@@ -23,8 +23,8 @@ type ipConfigurer interface {
 
 // defaultShutdownGrace bounds two steps of the shutdown: the wait for applyLoop
 // to return after its context is cancelled, and the removal of the address
-// that follows. A cancelled context kills the `ip` or curl command applyLoop
-// runs, so the first wait is normally short. It only reaches the limit when a
+// that follows. A cancelled context aborts the `ip` command or the Hetzner API
+// request applyLoop runs, so the first wait is normally short. It only reaches the limit when a
 // configurer ignores the cancellation. The TimeoutStopSec of
 // vip-manager.service must stay above twice this value, or systemd sends
 // SIGKILL before the address is removed.

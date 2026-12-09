@@ -17,8 +17,7 @@ import (
 	"time"
 )
 
-// hetznerAPI is the base URL of the Hetzner Robot API, a field of the
-// configurer so that the tests can point it at a local server
+// hetznerAPI is the default of HetznerConfigurer.apiURL, which the tests override
 const hetznerAPI = "https://robot-ws.your-server.de"
 
 const (
@@ -56,16 +55,12 @@ func newHetznerConfigurer(config *IPConfiguration, verbose bool) (*HetznerConfig
 	return c, nil
 }
 
-// newHetznerClient returns a client that talks IPv4 only, which is all the
-// Hetzner Robot API listens on. Forcing that was the reason this code used to
-// shell out to "curl --ipv4", which put the API password into the command line
-// of a process, and /proc/<pid>/cmdline is readable by every local user.
+// newHetznerClient returns an IPv4-only client, the Robot API listens on nothing else.
 func newHetznerClient() *http.Client {
 	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	return &http.Client{
 		Timeout: 30 * time.Second,
 		Transport: &http.Transport{
-			// curl honored HTTPS_PROXY and friends, so keep doing that
 			Proxy: http.ProxyFromEnvironment,
 			DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 				if network == "tcp" || network == "tcp6" {
@@ -99,9 +94,7 @@ func getOutboundIP() (net.IP, error) {
 //	user="myUsername"
 //	pass="myPassword"
 //
-// Spaces around the "=" and missing quotes are accepted as well. The values
-// used to be cut out of the line by offset, which silently dropped the last
-// character of an unquoted value.
+// Spaces around the "=" and missing quotes are accepted as well.
 func (c *HetznerConfigurer) readCredentials() (user string, password string, err error) {
 	f, err := os.Open(c.credentialsFile)
 	if err != nil {
@@ -210,10 +203,7 @@ func (c *HetznerConfigurer) queryFailover(ctx context.Context, post bool) (strin
 	return string(body), nil
 }
 
-/**
- * This function is used to parse the response which comes from the
- * curlQueryFailover function and in turn from the curl calls to the API.
- */
+// getActiveIPFromJSON parses the answer of queryFailover.
 func (c *HetznerConfigurer) getActiveIPFromJSON(str string) (net.IP, error) {
 	var f map[string]any
 
