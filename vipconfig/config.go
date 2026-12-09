@@ -55,7 +55,7 @@ func defineFlags() *pflag.FlagSet {
 	flags.BoolP("help", "h", false, "Show this help message.")
 
 	flags.String("ip", "", "Virtual IP address to configure.")
-	flags.String("netmask", "", "The netmask used for the IP address. Defaults to -1 which assigns ipv4 default mask.")
+	flags.Int("netmask", 0, "The netmask used for the IP address. For IPv4, 0 or a negative value selects the class default mask; IPv6 needs 1-128.")
 	flags.String("interface", "", "Network interface to configure on .")
 
 	flags.String("trigger-key", "", "Key in the DCS to monitor, e.g. \"/service/batman/leader\".")
